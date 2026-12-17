@@ -4,7 +4,7 @@ A full-stack e-commerce web application built with **React, Node.js, Express, an
 
 ---
 
-## 📌 Project Overview
+## Project Overview
 
 **Loom & Legacy** is an e-commerce platform developed as part of the Sheryians Coding School Authentication & Product CRUD assignment.
 
@@ -28,7 +28,7 @@ The project focuses on building a secure REST API and a frontend application tha
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 ### Backend
 
@@ -52,7 +52,7 @@ The project focuses on building a secure REST API and a frontend application tha
 
 ---
 
-## 🔐 Authentication
+## Authentication
 
 Loom & Legacy uses JWT-based authentication with two types of tokens.
 
@@ -258,7 +258,7 @@ GET /api/auth/me
 
 ---
 
-## 🛡️ Authentication Middleware
+## Authentication Middleware
 
 Protected routes use an `authenticate` middleware.
 
@@ -290,7 +290,7 @@ DELETE /api/products/:id
 
 ---
 
-## 📦 Product APIs
+## Product APIs
 
 Base URL:
 
@@ -350,7 +350,7 @@ Deletes an existing product. The product ID must be validated before performing 
 
 ---
 
-## ✅ Request Validation
+## Request Validation
 
 All routes accepting:
 
@@ -413,7 +413,7 @@ Example:
 
 ---
 
-## 🔒 Security
+## Security
 
 Loom & Legacy follows these security practices:
 
@@ -430,7 +430,7 @@ Loom & Legacy follows these security practices:
 
 ---
 
-## 🖥️ Frontend
+## Frontend
 
 The frontend provides a simple interface for interacting with the backend APIs.
 
@@ -451,7 +451,7 @@ Protected product operations require authentication.
 
 ---
 
-## 🧠 Frontend Authentication Architecture
+## Frontend Authentication Architecture
 
 Authentication state is managed using React Context API.
 
@@ -494,7 +494,7 @@ The authentication context manages:
 
 ---
 
-## 🔄 Frontend Authentication Flow
+## Frontend Authentication Flow
 
 ### Login
 
@@ -538,7 +538,7 @@ Restore Authentication State
 
 ---
 
-## 🗄️ Data Models
+## Data Models
 
 ### User Model
 
@@ -572,7 +572,7 @@ Product fields are validated before database operations.
 
 ---
 
-## 🌱 Environment Variables
+## Environment Variables
 
 ### Backend
 
@@ -602,7 +602,7 @@ For production, replace the local URL with the deployed backend URL.
 
 ---
 
-## 🛠️ Local Development
+## Local Development
 
 ### Clone Repository
 
@@ -649,7 +649,7 @@ npm run dev
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
 ```text
 loom-and-legacy/
@@ -683,7 +683,7 @@ loom-and-legacy/
 
 ---
 
-## 📋 API Summary
+## API Summary
 
 | Method | Endpoint                  | Authentication | Description                |
 | ------ | ------------------------- | -------------- | -------------------------- |
@@ -700,7 +700,7 @@ loom-and-legacy/
 
 ---
 
-## 🚧 Development Status
+## Development Status
 
 ### Backend
 
@@ -735,7 +735,7 @@ loom-and-legacy/
 
 ---
 
-## 🔄 Application Data Flow
+## Application Data Flow
 
 ```text
                      FRONTEND
@@ -774,7 +774,7 @@ loom-and-legacy/
 
 ---
 
-## 🎯 Project Goal
+## Project Goal
 
 The primary goal of Loom & Legacy is to demonstrate a complete understanding of:
 
@@ -795,7 +795,7 @@ The project is designed with an emphasis on understanding the complete request-r
 
 ---
 
-## 📦 Submission
+## Submission
 
 The final project will contain:
 
@@ -809,7 +809,7 @@ The final project will contain:
 
 ---
 
-## 👨‍💻 Project
+## Project
 
 **Loom & Legacy**
 
