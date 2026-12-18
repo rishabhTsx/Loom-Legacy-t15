@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import authRoutes from "../routes/auth.routes.js";
 import cookieParser from "cookie-parser";
+import cartRoutes from "../routes/cart.routes.js";
 import productRoutes from "../routes/product.routes.js";
 import { errorHandler } from "../middlewares/error.middleware.js";
 import { config } from "../config/env.js";
@@ -19,6 +20,7 @@ app.use(cookieParser());
 
 app.use("/api/auth", authRoutes);
 app.use("/api/products", productRoutes);
+app.use("/api/cart", cartRoutes);
 app.use((req, res) => {
   res.status(404).json({ success: false, message: "Route not found" });
 });

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink } from "react-router";
-import { LayoutDashboard, Plus, UserRound } from "lucide-react";
+import { LayoutDashboard, Plus, ShoppingBag, UserRound } from "lucide-react";
 import { useAuth } from "../hooks/auth.hook";
 
 const Navbar = () => {
@@ -56,6 +56,11 @@ const Navbar = () => {
               >
                 <Plus size={15} />
                 Add product
+              </NavLink>
+            )}
+            {user && (
+              <NavLink to="/cart" aria-label="Cart" className="nav-link">
+                <ShoppingBag size={20} />
               </NavLink>
             )}
             {user ? (

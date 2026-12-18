@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 import { useAuth } from "../../hooks/auth.hook";
 import { useProducts } from "../../hooks/product.hook";
 import { deleteProduct, formatPrice, ownsProduct } from "../../api/product.api";
+import AddToCart from "../../components/AddToCart";
 import ProductStatus from "../../components/ProductStatus";
 import ProductImage from "../../components/ProductImage";
 
@@ -134,7 +135,11 @@ const ProductDetails = () => {
               </li>
             ))}
           </ul>
-          {ownsProduct(user, product) && <OwnerActions product={product} />}
+          {ownsProduct(user, product) ? (
+            <OwnerActions product={product} />
+          ) : (
+            <AddToCart key={id} product={product} />
+          )}
         </section>
       </div>
     </main>

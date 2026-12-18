@@ -4,6 +4,7 @@ import { chromium } from "playwright-core";
 import { createServer } from "vite";
 import {
   ImageKit,
+  mockRazorpay,
   startTestApi,
   stopTestApi,
 } from "../../backend/test-support/testApi.js";
@@ -264,5 +265,67 @@ test("Admin signs in, publishes a product and sees it in the panel and public sh
     await guest.getByRole("link", { name: "Admin Panel" }).count(),
     0,
   );
+  assert.deepEqual(failures, []);
+});
+
+test("Mobile cart persists changes, retains dismissed checkout and clears after verification", async (t) => {
+  const { orders, callback } = mockRazorpay(t);
+  const page = await newPage(375);
+  await page.goto("/cart");
+  await page.locator("#email").waitFor();
+  const email = "shopper@example.com";
+  await register(page, email);
+  await login(page, email);
+  const { default: productModel } =
+    await import("../../backend/src/model/product.model.js");
+  const product = await productModel.create({
+    title: "Cotton tunic",
+    description: "A light tunic in woven cotton.",
+    price: { amount: 599, currency: "INR" },
+    sizes: [
+      { size: "S", stock: 1 },
+      { size: "M", stock: 3 },
+    ],
+    sellerID: new userModel()._id,
+    published: true,
+  });
+  await page.goto("/shop/" + product.id);
+  await page.getByLabel("Choose size").selectOption("M");
+  await page.getByRole("button", { name: "Add to cart" }).click();
+  await page.getByText("Size M").waitFor();
+  await page.getByLabel("Increase quantity").click();
+  await page.getByText("2", { exact: true }).waitFor();
+  await page.reload();
+  await page.getByText("2", { exact: true }).waitFor();
+  await fitsScreen(page);
+  await page.getByLabel("Decrease quantity").click();
+  await page.getByText("1", { exact: true }).waitFor();
+  await page.getByLabel("Remove item").click();
+  await page.getByText("Your cart is empty.").waitFor();
+  await page.goto("/shop/" + product.id);
+  await page.getByRole("button", { name: "Add to cart" }).click();
+  await page.getByText("Size S").waitFor();
+  assert.equal(await page.getByLabel("Increase quantity").isDisabled(), true);
+  await page.route("https://checkout.razorpay.com/v1/checkout.js", (route) =>
+    route.fulfill({
+      contentType: "application/javascript",
+      body: `window.Razorpay = class {
+     constructor(options){this.options=options;}
+     open(){
+       const options=this.options;
+       if(options.key!=="rzp_test_local" || options.amount!==59900 || options.currency!=="INR") throw Error("Wrong test order");
+       if(options.order_id==="order_demo1") options.modal.ondismiss();
+       else options.handler(${JSON.stringify(callback("order_demo2"))});
+     }
+   }`,
+    }),
+  );
+  const checkout = page.getByRole("button", { name: "Test checkout" });
+  await checkout.click();
+  await checkout.click();
+  await page.getByText("Test checkout complete").waitFor();
+  assert.equal(orders.length, 2);
+  await page.reload();
+  await page.getByText("Your cart is empty.").waitFor();
   assert.deepEqual(failures, []);
 });

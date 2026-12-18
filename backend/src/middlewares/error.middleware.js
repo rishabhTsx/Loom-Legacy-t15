@@ -24,6 +24,15 @@ export function errorHandler(error, req, res, next) {
       .status(401)
       .json({ success: false, message: "Invalid or expired token" });
   }
+  if (
+    error.name === "VersionError" ||
+    (error.code === 11000 && error.keyPattern?.user)
+  ) {
+    return res.status(409).json({
+      success: false,
+      message: "Cart changed. Refresh and try again.",
+    });
+  }
   if (error.code === 11000 && error.keyPattern?.email) {
     return invalid("email", "Email already registered", 409);
   }

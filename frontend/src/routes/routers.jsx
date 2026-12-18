@@ -91,7 +91,7 @@ const router = createBrowserRouter([
           /**
            * @route /cart
            * @access authenticated
-           * @description Show the cart placeholder.
+           * @description Manage cart items and run a Razorpay test checkout.
            */
           { path: "cart", element: <Cart /> },
         ],

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHmac } from "node:crypto";
 import { globSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -11,7 +11,7 @@ import ImageKit from "@imagekit/nodejs";
 import userModel from "../src/model/user.model.js";
 
 export { ImageKit };
-let directory, database, server;
+let directory, database, server, razorpay;
 const host = "127.0.0.1";
 
 // Start an isolated mongod. Never connect to the project's configured database.
@@ -59,8 +59,13 @@ export async function startTestApi() {
     REFRESH_TOKEN_EXPIRES_IN: "7d",
     NODE_ENV: "test",
     IMAGEKIT_PVT_URL: "test-only",
+    RAZORPAY_KEY_ID: "rzp_test_local",
+    RAZORPAY_KEY_SECRET: randomUUID(),
   });
   const { default: app } = await import("../src/app/app.js");
+  const { getTestRazorpay } =
+    await import("../src/services/razorpay.service.js");
+  razorpay = getTestRazorpay();
   const { connectDB } = await import("../src/config/db.config.js");
   await connectDB();
   await userModel.init();
@@ -79,4 +84,43 @@ export async function stopTestApi() {
   }
   if (directory)
     await rm(directory, { recursive: true, force: true, maxRetries: 5 });
+}
+
+// Run the SDK's orders and payments code, replacing only the network transport.
+export function mockRazorpay(t) {
+  const defaults = razorpay.api.rq.defaults;
+  const originalAdapter = defaults.adapter;
+  t.after(() => {
+    defaults.adapter = originalAdapter;
+  });
+  const orders = [];
+  const payment = { id: "pay_demo1", status: "captured" };
+  defaults.adapter = async ({ url, method, data }) => {
+    if (url === "/v1/orders" && method === "post") {
+      const order = {
+        ...JSON.parse(data),
+        id: "order_demo" + (orders.length + 1),
+      };
+      orders.push(order);
+      Object.assign(payment, {
+        amount: order.amount,
+        currency: order.currency,
+        order_id: order.id,
+      });
+      return { status: 200, data: order };
+    }
+    if (url === "/v1/payments/" + payment.id && method === "get")
+      return { status: 200, data: payment };
+    throw new Error("Unexpected Razorpay API request");
+  };
+  function callback(orderId) {
+    return {
+      razorpay_payment_id: payment.id,
+      razorpay_order_id: orderId,
+      razorpay_signature: createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
+        .update(orderId + "|" + payment.id)
+        .digest("hex"),
+    };
+  }
+  return { orders, payment, callback };
 }

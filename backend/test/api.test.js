@@ -8,6 +8,7 @@ import userModel from "../src/model/user.model.js";
 import productModel from "../src/model/product.model.js";
 import {
   ImageKit,
+  mockRazorpay,
   startTestApi,
   stopTestApi,
 } from "../test-support/testApi.js";
@@ -368,5 +369,85 @@ test("Only an operator can promote an admin, who can publish and manage their ow
   assert.equal(
     (await request("POST", "/products", { body: product, token })).status,
     403,
+  );
+});
+
+test("Cart isolation, stock limits, server pricing, stale orders and Razorpay verification", async (t) => {
+  const { orders, payment, callback } = mockRazorpay(t);
+  const owner = await seller("cart-seller@example.com");
+  const token = (await login(account.email)).data.accessToken;
+  const listing = await request("POST", "/products", {
+    token: owner,
+    body: product,
+  });
+  const productId = listing.data.product._id;
+  const cart = (method, path = "", body) =>
+    request(method, "/cart" + path, { token, body });
+  const add = (quantity, size = "M") =>
+    cart("POST", "", { productId, quantity, size });
+  const checkout = () =>
+    cart("POST", "/checkout", { amount: 1, currency: "USD" });
+  const verify = (body) => cart("POST", "/checkout/verify", body);
+  assert.equal((await request("GET", "/cart")).status, 401);
+  assert.equal((await checkout()).status, 409);
+  assert.equal((await add(0)).status, 400);
+  assert.equal((await add(1, "XL")).status, 409);
+  const first = await add(1);
+  assert.equal(first.status, 200);
+  const itemPath = "/" + first.data.cart.items[0].id;
+  assert.equal((await add(1)).data.cart.items.length, 1);
+  assert.equal((await add(2)).status, 409);
+  assert.equal((await cart("PATCH", itemPath, { quantity: 4 })).status, 409);
+  assert.equal(
+    (await request("DELETE", "/cart" + itemPath, { token: owner })).status,
+    404,
+  );
+  assert.equal(
+    (await request("GET", "/cart", { token: owner })).data.cart.items.length,
+    0,
+  );
+  const stale = await checkout();
+  assert.equal(stale.status, 201);
+  assert.equal(orders[0].amount, 99800);
+  assert.equal(orders[0].currency, "INR");
+  assert.equal((await cart("PATCH", itemPath, { quantity: 1 })).status, 200);
+  assert.equal((await verify(callback(stale.data.orderId))).status, 409);
+  const { config } = await import("../src/config/env.js");
+  const original = config.RAZORPAY_KEY_ID;
+  try {
+    config.RAZORPAY_KEY_ID = "rzp_live_invalid";
+    assert.equal((await checkout()).status, 503);
+  } finally {
+    config.RAZORPAY_KEY_ID = original;
+  }
+  const order = await checkout();
+  const body = callback(order.data.orderId);
+  assert.equal(
+    (await request("POST", "/cart/checkout/verify", { token: owner, body }))
+      .status,
+    409,
+  );
+  assert.equal(
+    (await verify({ ...body, razorpay_signature: "a".repeat(64) })).status,
+    400,
+  );
+  payment.status = "authorized";
+  assert.equal((await verify(body)).status, 409);
+  payment.status = "captured";
+  payment.amount = 10;
+  assert.equal((await verify(body)).status, 409);
+  assert.equal((await cart("GET")).data.cart.amount, 49900);
+  payment.amount = 49900;
+  assert.equal((await verify(body)).status, 200);
+  assert.equal((await verify(body)).status, 200);
+  assert.equal((await cart("GET")).data.cart.items.length, 0);
+  const next = await add(1);
+  assert.equal((await verify(body)).status, 409);
+  await productModel.findByIdAndDelete(productId);
+  assert.equal((await checkout()).status, 409);
+  assert.equal(
+    (await cart("DELETE", "/" + next.data.cart.items[0].id)).data.cart.items
+      .length,
+    0,
   );
 });
