@@ -1,19 +1,79 @@
-@import 'tailwindcss';
+@import "tailwindcss";
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+@layer base {
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: #111114;
+    color: #eee7dd;
+    color-scheme: dark;
+    font-family: system-ui, sans-serif;
+  }
+  button:enabled {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: wait;
+    opacity: 0.6;
+  }
+  :focus-visible {
+    outline: 2px solid #d3ad75;
+    outline-offset: 4px;
+  }
 }
 
-html,
-body,
-#root {
-  width: 100%;
-  min-height: 100%;
-}
-
-body {
-  margin: 0;
-  font-family: system-ui, sans-serif;
+@layer components {
+  .page {
+    @apply mx-auto max-w-7xl px-5 py-10 md:px-10 md:py-16;
+  }
+  .headline {
+    @apply break-words font-serif text-[clamp(2.8rem,6vw,4rem)] leading-[0.98] tracking-[-0.03em];
+  }
+  .headline em {
+    color: #d3ad75;
+  }
+  .label,
+  .eyebrow,
+  .nav-link {
+    @apply text-[11px] font-semibold uppercase tracking-[0.18em];
+  }
+  .label {
+    @apply mb-2.5 block text-[#b6afa5];
+  }
+  .eyebrow {
+    @apply mb-5 text-[#d3ad75];
+  }
+  .nav-link {
+    @apply text-[#c9c3ba] transition hover:text-[#d3ad75];
+  }
+  .nav-link.active {
+    color: #d3ad75;
+  }
+  .field {
+    @apply w-full min-w-0 rounded-xl border-b border-[#504e53] bg-transparent px-4 py-3 text-sm text-[#e8e0d6] outline-none transition placeholder:text-stone-500 focus:border-[#c8a56e] aria-invalid:border-rose-300;
+  }
+  .primary,
+  .secondary {
+    @apply inline-flex min-h-12 items-center justify-center gap-3 rounded-xl px-6 py-4 text-[11px] font-semibold uppercase tracking-[0.14em] transition;
+  }
+  .primary {
+    @apply bg-[#e8dfd4] text-[#151518] hover:bg-[#d2ae78];
+  }
+  .secondary {
+    @apply border border-stone-600 text-stone-200 hover:border-[#d3ad75] hover:text-[#d3ad75];
+  }
+  .error {
+    @apply mt-2 text-sm text-rose-300;
+  }
+  .notice {
+    @apply px-5 py-32 text-center text-sm text-stone-300;
+  }
+  .weave {
+    border-radius: 0.75rem;
+    background:
+      radial-gradient(ellipse at center, #18151580, transparent 85%),
+      repeating-linear-gradient(42deg, #d6b77f12 0 1px, transparent 1px 5px),
+      repeating-linear-gradient(-42deg, #aa89631a 0 1px, transparent 1px 5px),
+      linear-gradient(125deg, #473a30, #231f21 50%, #392e26);
+  }
 }

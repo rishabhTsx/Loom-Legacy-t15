@@ -14,43 +14,48 @@ import { authenticate } from "../middlewares/auth.middleware.js";
 
 const authRoutes = express.Router();
 
-
 /**
  * @method POST
  * @route /api/auth/register
- * @param req.body = {name, email, password, confirmPassword}
+ * @access public
+ * @description Create a user account without starting a session.
+ * @param req.body = { name, email, password, confirmPassword }
  */
 authRoutes.post("/register", registerValidator, registerController);
-
 
 /**
  * @method POST
  * @route /api/auth/login
- * @param req.body = {email, password} 
- * */ 
+ * @access public
+ * @description Return an access token and set the HTTP-only refresh cookie.
+ * @param req.body = { email, password }
+ */
 authRoutes.post("/login", loginValidator, loginController);
-
 
 /**
  * @method POST
  * @route /api/auth/logout
- * @param cookies.refreshToken
+ * @access authenticated
+ * @description Revoke the stored refresh token and clear the cookie.
+ * @param req.headers.authorization = Bearer <accessToken>
  */
-authRoutes.post("/logout", logoutController);
-
+authRoutes.post("/logout", authenticate, logoutController);
 
 /**
  * @method POST
  * @route /api/auth/refresh-token
- * @param cookies.refreshToken
+ * @access valid refresh cookie
+ * @description Rotate the refresh token and return a new access token.
+ * @param req.cookies.refreshToken
  */
 authRoutes.post("/refresh-token", refreshController);
 
-
 /**
  * @method GET
- * @access logged in user
- * @param req.headers.authorization = accessToken
+ * @route /api/auth/me
+ * @access authenticated
+ * @description Return the signed-in user's profile.
+ * @param req.headers.authorization = Bearer <accessToken>
  */
 authRoutes.get("/me", authenticate, getProfileController);
 

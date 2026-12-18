@@ -2,51 +2,92 @@ import express from "express";
 import {
   createProductController,
   getAllProductController,
+  getProductController,
+  updateProductController,
+  deleteProductController,
 } from "../controllers/products.controller.js";
 import {
   authenticate,
-  authenticateSeller,
+  authorizeProductWrite,
 } from "../middlewares/auth.middleware.js";
 import { upload } from "../config/multer.storage.js";
 import jsonParse from "../middlewares/jsonParse.js";
-import { createProductValidator } from "../validators/product.validator.js";
+import {
+  createProductValidator,
+  productIdValidator,
+  updateProductValidator,
+} from "../validators/product.validator.js";
 
 const productRoutes = express.Router();
-
-/**
- * @method POST
- * @route api/products/
- * @description creates a new products, images will be saved into imagekit server
- * @access seller
- * @param req.body = {title,description, price:{amount, currency},sizes:[{size,stock}]}
- */
-
-productRoutes.post(
-  "/",
-  // Checking user authenticated or not
-  authenticate,
-  //Checking the user is seller or not
-  authenticateSeller,
-  //to read req.body for form-data type
-  upload.array("images"),
-  //normalize the price object and sizes array via JSON.parse
-  jsonParse,
-  //validate all the product details
-  createProductValidator,
-  //controller logic
-  createProductController,
-);
-
+const productWriter = [authenticate, authorizeProductWrite];
+const parseProduct = [upload, jsonParse];
 
 /**
  * @method GET
- * @route api/products/get
- * @description get all products
- * @access user
- * @param req.headers.authorization = Bearer <access token>
+ * @route /api/products
+ * @access public
+ * @description List all published products.
  */
+productRoutes.get("/", getAllProductController);
 
-productRoutes.get("/get", authenticate, getAllProductController);
+/**
+ * @method GET
+ * @route /api/products/:id
+ * @access public
+ * @description Return a published product by ID.
+ * @param req.params.id = product ID
+ */
+productRoutes.get("/:id", productIdValidator, getProductController);
 
+/**
+ * @method POST
+ * @route /api/products
+ * @access seller or admin
+ * @description Create and publish a product. For multipart forms, encode price and sizes as JSON.
+ * @param req.headers.authorization = Bearer <accessToken>
+ * @param req.body = { title, description, price: { amount, currency }, sizes: [{ size, stock }] }
+ * @param req.files = up to 5 images (JPEG, PNG or WebP, 1 MB each)
+ */
+productRoutes.post(
+  "/",
+  productWriter,
+  parseProduct,
+  createProductValidator,
+  createProductController,
+);
+
+/**
+ * @method PUT
+ * @route /api/products/:id
+ * @access seller or admin who owns the product
+ * @description Update supplied fields. New images replace the existing set.
+ * @param req.headers.authorization = Bearer <accessToken>
+ * @param req.params.id = product ID
+ * @param req.body = any of { title, description, price, sizes }
+ * @param req.files = up to 5 images (JPEG, PNG or WebP, 1 MB each)
+ */
+productRoutes.put(
+  "/:id",
+  productWriter,
+  productIdValidator,
+  parseProduct,
+  updateProductValidator,
+  updateProductController,
+);
+
+/**
+ * @method DELETE
+ * @route /api/products/:id
+ * @access seller or admin who owns the product
+ * @description Delete a product owned by the signed-in account.
+ * @param req.headers.authorization = Bearer <accessToken>
+ * @param req.params.id = product ID
+ */
+productRoutes.delete(
+  "/:id",
+  productWriter,
+  productIdValidator,
+  deleteProductController,
+);
 
 export default productRoutes;

@@ -1,10 +1,24 @@
 import axios from "axios";
 
-// Create a reusable Axios instance for API requests with cookie-based authentication. To prevent creating new axios instance of every render use useMemo
-
 const api = axios.create({
-  baseURL: "/api",
+  baseURL: import.meta.env.DEV
+    ? "/api"
+    : import.meta.env.VITE_API_URL || "/api",
   withCredentials: true,
+  timeout: 30000,
 });
+
+export function getErrors(error) {
+  const data = error.response?.data;
+  return (
+    data?.errors || [
+      {
+        field: "form",
+        message:
+          data?.message || "Could not reach the store. Please try again.",
+      },
+    ]
+  );
+}
 
 export default api;

@@ -1,32 +1,31 @@
+import userModel from "../model/user.model.js";
 import { readAccessToken } from "../utils/auth.util.js";
 
-export const authenticate = (req, res, next) => {
-  const accessToken = req.headers.authorization?.split(" ")[1];
-
-  if (!accessToken) {
-    return res.status(401).json({
-      message: "Access token not found in the request header",
-    });
+export const authenticate = async (req, res, next) => {
+  const token = req.headers.authorization?.match(/^Bearer (\S+)$/i)?.[1];
+  if (!token) {
+    return res
+      .status(401)
+      .json({ success: false, message: "Bearer access token required" });
   }
 
-  try {
-    const decoded = readAccessToken(accessToken);
-
-    req.user = decoded;
-
-    next();
-  } catch (err) {
-    res.status(401).json({
-      message: "Invalid or expired access token",
-    });
+  const { userId } = readAccessToken(token);
+  // Check the current role so revoked permissions take effect before JWT expiry.
+  const user = await userModel.findById(userId).select("name email role");
+  if (!user) {
+    return res
+      .status(401)
+      .json({ success: false, message: "Account no longer exists" });
   }
+  req.user = user;
+  next();
 };
 
-export const authenticateSeller = (req, res, next) => {
-  if (req.user.role !== "seller") {
-    return res.status(403).json({
-      message: "user is not authorized to perform this action.",
-    });
+export const authorizeProductWrite = (req, res, next) => {
+  if (!["seller", "admin"].includes(req.user.role)) {
+    return res
+      .status(403)
+      .json({ success: false, message: "Seller or admin account required" });
   }
   next();
 };

@@ -1,47 +1,76 @@
-import { body, param, validationResult } from "express-validator"
+import { body, param } from "express-validator";
+import { validateRequest } from "../middlewares/error.middleware.js";
 
-export const createProductValidator = [
-    body("title")
-        .exists().withMessage("Title is required").bail()
-        .isString().withMessage("Title must be a string").bail()
-        .trim()
-        .isLength({ min: 2, max: 100 }).withMessage("Title length must be between 2 to 100 characters").bail()
-        .isAlpha("en-US", { ignore: " -" }).withMessage("Title can only have english small case and capital case character"), //{ignore:" -"} => ignores spaces and hyphen in the title
-    body("description")
-        .exists().withMessage("Description is required").bail()
-        .isString().withMessage("Description must be String").bail()
-        .trim()
-        .isLength({ min: 20, max: 500 }).withMessage("Description length must be between 20 to 500 characters"),
+export const productIdValidator = [
+  param("id").isMongoId().withMessage("Invalid product ID"),
+  validateRequest,
+];
+
+function productFields(update = false) {
+  const field = (name) => (update ? body(name).optional() : body(name));
+  const supplied =
+    (name) =>
+    (_, { req }) =>
+      !update || req.body?.[name] !== undefined;
+  return [
+    field("title")
+      .isString()
+      .bail()
+      .trim()
+      .isLength({ min: 2, max: 100 })
+      .withMessage("Title must contain 2 to 100 characters"),
+    field("description")
+      .isString()
+      .bail()
+      .trim()
+      .isLength({ min: 20, max: 500 })
+      .withMessage("Description must contain 20 to 500 characters"),
+    field("price").isObject().withMessage("Price must be an object"),
     body("price.amount")
-        .exists().withMessage("price amount is required").bail()
-        .isFloat({ min: 0 }).withMessage("price amount must be a floating number and must be greater that 0"),
+      .if(supplied("price"))
+      .custom((value) => Number.isFinite(value) && value >= 0)
+      .withMessage("Amount must be a non-negative number"),
     body("price.currency")
-        .exists().withMessage("Currency is required").bail()
-        .isString().withMessage("Currency must be a string value")
-        .isIn([ "INR", "USD" ]).withMessage("Currency either be INR or USD"),
-    body("sizes")
-        .exists().withMessage("Sizes are required").bail()
-        .isArray().withMessage("Sizes must be an array of object"),
-   body("sizes.*.size")
-        .exists().withMessage("size must be present in every entry of sizes array").bail()
-        .isString().withMessage("size must be a string value").bail()
-        .trim()
-        .isIn([ "XS", "S", "M", "L", "XL", "XXL" ]).withMessage("size can be one of these XS, S, M, L, XL, XXL."),
+      .if(supplied("price"))
+      .custom((value) => ["INR", "USD"].includes(value))
+      .withMessage("Currency must be INR or USD"),
+    field("sizes")
+      .isArray({ min: 1, max: 6 })
+      .withMessage("Provide one to six sizes")
+      .bail()
+      .custom(
+        (sizes) =>
+          new Set(sizes.map((item) => item?.size)).size === sizes.length,
+      )
+      .withMessage("Each size must be unique"),
+    body("sizes.*.size")
+      .custom((value) => ["XS", "S", "M", "L", "XL", "XXL"].includes(value))
+      .withMessage("Invalid size"),
     body("sizes.*.stock")
-        .exists().withMessage("stock must be present in every entry of the sizes array").bail()
-        .isInt({ min: 0 }).withMessage("Stock must be a integer value"),
-    (req, res, next) => {
-        const errors = validationResult(req)
+      .custom((value) => Number.isSafeInteger(value) && value >= 0)
+      .withMessage("Stock must be a non-negative integer"),
+    body("images")
+      .not()
+      .exists()
+      .withMessage("Submit images as multipart files"),
+    body("sellerID")
+      .not()
+      .exists()
+      .withMessage("Product ownership cannot be assigned"),
+    validateRequest,
+  ];
+}
 
-        if (!errors.isEmpty()) {
-            return res.status(400).json({
-                message: "invalid Request",
-                errors: errors.array()
-            })
-        }
-
-        next()
-
-    }
-
-]
+export const createProductValidator = productFields();
+export const updateProductValidator = [
+  body()
+    .custom(
+      (_, { req }) =>
+        req.files?.length > 0 ||
+        ["title", "description", "price", "sizes"].some(
+          (name) => req.body?.[name] !== undefined,
+        ),
+    )
+    .withMessage("Provide at least one product field"),
+  ...productFields(true),
+];

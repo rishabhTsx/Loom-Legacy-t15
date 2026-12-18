@@ -1,28 +1,37 @@
-import {config} from "../config/env.js"
-import jwt from "jsonwebtoken"
+import { createHash, randomUUID } from "node:crypto";
+import jwt from "jsonwebtoken";
+import { config } from "../config/env.js";
 
-
-export function createAccessToken({ userId, role }) {
-    const accessToken = jwt.sign({
-        userId, role
-    }, config.ACCESS_TOKEN_SECRET, { expiresIn: "15Min" })
-
-    return accessToken
+export function createAccessToken(user) {
+  return jwt.sign(
+    { userId: user.id, role: user.role },
+    config.ACCESS_TOKEN_SECRET,
+    {
+      expiresIn: config.ACCESS_TOKEN_EXPIRES_IN,
+      jwtid: randomUUID(),
+    },
+  );
 }
 
-export function readAccessToken(accessToken) {
-    return jwt.verify(accessToken, config.ACCESS_TOKEN_SECRET)
+export function readAccessToken(token) {
+  return jwt.verify(token, config.ACCESS_TOKEN_SECRET, {
+    algorithms: ["HS256"],
+  });
 }
 
-
-export function createRefreshToken({ userId, role }) {
-    const refreshToken = jwt.sign({
-        userId, role
-    }, config.REFRESH_TOKEN_SECRET, { expiresIn: "7Days" })
-
-    return refreshToken
+export function createRefreshToken(user) {
+  return jwt.sign({ userId: user.id }, config.REFRESH_TOKEN_SECRET, {
+    expiresIn: config.REFRESH_TOKEN_EXPIRES_IN,
+    jwtid: randomUUID(),
+  });
 }
 
-export function readRefreshToken(refreshToken) {
-    return jwt.verify(refreshToken, config.REFRESH_TOKEN_SECRET)
+export function readRefreshToken(token) {
+  return jwt.verify(token, config.REFRESH_TOKEN_SECRET, {
+    algorithms: ["HS256"],
+  });
+}
+
+export function hashRefreshToken(token) {
+  return createHash("sha256").update(token).digest("hex");
 }

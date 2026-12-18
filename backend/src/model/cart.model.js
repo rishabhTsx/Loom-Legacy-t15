@@ -14,7 +14,7 @@ const cartSchema = new mongoose.Schema({
       },
       size: {
         type: String,
-        enum: ["XS", "S", "M", "L", "XL", "XXl"],
+        enum: ["XS", "S", "M", "L", "XL", "XXL"],
         required: true,
       },
     },

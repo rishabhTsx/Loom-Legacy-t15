@@ -1,236 +1,97 @@
 import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
 import userModel from "../model/user.model.js";
+import { config } from "../config/env.js";
 import {
   createAccessToken,
   createRefreshToken,
+  hashRefreshToken,
   readRefreshToken,
 } from "../utils/auth.util.js";
 
-//REGISTER USER
-export const registerController = async (req, res) => {
-  const { email, name, password, confirmPassword } = req.body;
+const cookieOptions = {
+  httpOnly: true,
+  secure: config.isProduction,
+  sameSite: "lax",
+  path: "/",
+};
 
-  //passwords check
-  if (password !== confirmPassword) {
-    return res.status(400).json({
-      success: false,
-      errors: {
-        path: "Confirm password",
-        message: "Passwords don't match",
-      },
-    });
-  }
-  const isUserAlreadyExists = await userModel.findOne({
-    email,
+const publicUser = ({ id, name, email, role }) => ({ id, name, email, role });
+
+function sendSession(res, user, refreshToken, message) {
+  const accessToken = createAccessToken(user);
+  res.cookie("refreshToken", refreshToken, {
+    ...cookieOptions,
+    expires: new Date(jwt.decode(refreshToken).exp * 1000),
   });
+  res.json({
+    success: true,
+    message,
+    data: { user: publicUser(user), accessToken },
+  });
+}
 
-  //check user already exists
-  if (isUserAlreadyExists) {
-    return res.status(409).json({
-      success: false,
-      errors: [
-        {
-          path: "email",
-          msg: "User already exists with this email address",
-        },
-      ],
-    });
-  }
-
-  //Store the user into database
+export const registerController = async (req, res) => {
+  const { email, name, password } = req.body;
   const user = await userModel.create({
     email,
     name,
     passwordHash: await bcrypt.hash(password, 10),
   });
-
-  //success response
   res.status(201).json({
     success: true,
-    message: "User Registered Successfully",
-    data: {
-      user: {
-        email: user.email,
-        name: user.name,
-      },
-    },
+    message: "User registered successfully",
+    data: { user: publicUser(user) },
   });
 };
-
 
 export const loginController = async (req, res) => {
   const { email, password } = req.body;
-
-  const user = await userModel.findOne({
-    email,
-  });
-
-  //If user not found in DB
-  if (!user) {
-    return res.status(401).json({
-      success: false,
-      message: "Invalid email or password",
-    });
+  const user = await userModel.findOne({ email });
+  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+    return res
+      .status(401)
+      .json({ success: false, message: "Invalid email or password" });
   }
 
-  //Verifying password
-  const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
-
-  if (!isPasswordValid) {
-    return res.status(401).json({
-      message: "Invalid email or password",
-    });
-  }
-
-  //Generating access token
-  const accessToken = createAccessToken({
-    userId: user._id,
-    role: user.role,
-  });
-
-  //Generating refresh token
-  const refreshToken = createRefreshToken({
-    userId: user._id,
-    role: user.role,
-  });
-
-  //Saving the refresh token to DB
-  await userModel.findByIdAndUpdate(user._id, {
-    refreshToken,
-  });
-
-  //Returning the refresh token into cookies via response
-  res.cookie("refreshToken", refreshToken, {
-    httpOnly: true,
-    // secure: true, //only mark true for production
-  });
-
-  res.status(200).json({
-    success: true,
-    message: "user logged in successfully",
-    data: {
-      user: {
-        id: user._id,
-        email: user.email,
-        name: user.name,
-      },
-      accessToken,
-    },
-  });
+  const refreshToken = createRefreshToken(user);
+  user.refreshToken = hashRefreshToken(refreshToken);
+  await user.save();
+  sendSession(res, user, refreshToken, "User logged in successfully");
 };
 
-//LOGOUT CONTROLLER
-export const logoutController = async (req, res) => {
-  const refreshToken = req.cookies.refreshToken;
-
-  try {
-    if (refreshToken) {
-      const decode = readRefreshToken(refreshToken);
-
-      await userModel.findByIdAndUpdate(decode.userId, {
-        refreshToken: null,
-      });
-    }
-  } catch (error) {
-    console.error("Logout error:", error);
-  }
-
-  res.clearCookie("refreshToken");
-
-  return res.status(200).json({
-    success: true,
-    message: "Logout successfully",
-  });
-};
-
-//REFRESH-TOKEN CONTROLLER
 export const refreshController = async (req, res) => {
-  const refreshToken = req.cookies.refreshToken;
-
-  if (!refreshToken) {
-    return res.status(401).json({
-      message: "Refresh token is required.",
-    });
+  const token = req.cookies.refreshToken;
+  if (!token) {
+    return res
+      .status(401)
+      .json({ success: false, message: "Refresh token required" });
   }
-
-  try {
-    const decoded = readRefreshToken(refreshToken);
-
-    const { userId, role } = decoded;
-
-    const user = await userModel.findById(userId);
-
-    //If user not found or null
-    if (!user) {
-      return res.status(401).json({
-        success: false,
-        message: "Invalid refresh token",
-      });
-    }
-    //Cross-checking the req.refreshToken = refreshToken in DB
-    if (refreshToken !== user.refreshToken) {
-      await userModel.findByIdAndUpdate(user._id, {
-        refreshToken: null,
-      });
-
-      return res.status(401).json({
-        success: false,
-        message: "Refresh token mismatch",
-      });
-    }
-
-    const accessToken = createAccessToken({
-      userId,
-      role,
-    });
-
-    const newRefreshToken = createRefreshToken({
-      userId,
-      role,
-    });
-
-    await userModel.findByIdAndUpdate(user._id, {
-      refreshToken: newRefreshToken,
-    });
-
-    res.cookie("refreshToken", newRefreshToken, {
-      httpOnly: true,
-      //   secure:true, //only mark true for production
-    });
-
-    res.status(200).json({
-      message: "Tokens rotated successfully.",
-      data: {
-        user: {
-          email: user.email,
-          name: user.name,
-          id: user._id,
-        },
-        accessToken,
-      },
-    });
-  } catch (err) {
-    return res.status(401).json({
-      message: "Invalid refresh Token",
-    });
+  const { userId } = readRefreshToken(token);
+  const newToken = createRefreshToken({ id: userId });
+  // Only one request can exchange the current token. Replays leave the new session intact.
+  const user = await userModel.findOneAndUpdate(
+    { _id: userId, refreshToken: hashRefreshToken(token) },
+    { $set: { refreshToken: hashRefreshToken(newToken) } },
+    { returnDocument: "after" },
+  );
+  if (!user) {
+    return res
+      .status(401)
+      .json({ success: false, message: "Invalid refresh token" });
   }
+  sendSession(res, user, newToken, "Tokens rotated successfully");
 };
 
-//Get PROFILE CONTROLLER - the logged in profile information
-export const getProfileController = async (req, res) => {
-  const { userId, role } = req.user;
+export const logoutController = async (req, res) => {
+  await userModel.updateOne(
+    { _id: req.user.id },
+    { $unset: { refreshToken: 1 } },
+  );
+  res.clearCookie("refreshToken", cookieOptions);
+  res.json({ success: true, message: "Logged out successfully" });
+};
 
-  const user = await userModel.findById(userId);
-
-  res.status(200).json({
-    message: "User data fetch successfully",
-    data: {
-      user: {
-        email: user.email,
-        name: user.name,
-        id: user._id,
-        role,
-      },
-    },
-  });
+export const getProfileController = (req, res) => {
+  res.json({ success: true, data: { user: publicUser(req.user) } });
 };

@@ -1,6 +1,17 @@
 const jsonParse = (req, res, next) => {
-    req.body?.price && (req.body.price = JSON.parse(req.body.price));
-    req.body?.sizes && (req.body.sizes = JSON.parse(req.body.sizes));
+  if (req.is("multipart/form-data")) {
+    for (const field of ["price", "sizes"]) {
+      if (typeof req.body[field] !== "string") continue;
+      try {
+        req.body[field] = JSON.parse(req.body[field]);
+      } catch {
+        return res.status(400).json({
+          success: false,
+          errors: [{ field, message: "Expected valid JSON" }],
+        });
+      }
+    }
+  }
   next();
 };
 

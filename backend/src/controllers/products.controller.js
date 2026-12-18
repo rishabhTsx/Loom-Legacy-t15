@@ -1,63 +1,76 @@
 import productModel from "../model/product.model.js";
-import { uploadFileImgkt } from "../services/storage.service.js";
+import { uploadProductImages } from "../services/storage.service.js";
 
+function productFields({ title, description, price, sizes }) {
+  return {
+    title,
+    description,
+    price: price && { amount: price.amount, currency: price.currency },
+    sizes: sizes?.map(({ size, stock }) => ({ size, stock })),
+  };
+}
 
-//Create Product
+function notFound(res) {
+  return res.status(404).json({ success: false, message: "Product not found" });
+}
+
 export const createProductController = async (req, res) => {
-  const fileUrls = [];
-  for (let i = 0; i < req.files.length; i++) {
-    const response = await uploadFileImgkt({
-      buffer: req.files[i].buffer,
-      fileName: req.files[i].originalname,
-      productTitle: req.body.title,
-    });
-    if (!response) {
-      return res.status(400).json({
-        message: "Failed to upload product images",
-      });
-    }
-    // fileUrls.push({
-    //   imageUrl: response.url,
-    //   thumbnailUrl: response.thumbnailUrl,
-    // });
-    fileUrls.push(response.url);
-  }
-  console.log(fileUrls);
-
-  const newProduct = await productModel.create({
-    title: req.body.title,
-    description: req.body.description,
-    price: {
-      amount: req.body.price.amount,
-      currency: req.body.price.currency,
-    },
-    sizes: req.body.sizes,
-    images: fileUrls,
-    sellerID: req.user.userId,
-  });
-
-  res.status(200).json({
-    message: "dummy response",
-    data: [newProduct],
+  const fields = productFields(req.body);
+  const product = await uploadProductImages(req.files, fields.title, (images) =>
+    productModel.create({
+      ...fields,
+      images,
+      sellerID: req.user.id,
+      published: true,
+    }),
+  );
+  res.status(201).json({
+    success: true,
+    message: "Product created successfully",
+    data: { product },
   });
 };
 
-
-//Get all products
 export const getAllProductController = async (req, res) => {
-  try {
-    const products = await productModel.find();
+  const products = await productModel.find({ published: true });
+  res.json({ success: true, data: { products } });
+};
 
-    res.status(200).json({
-      message: "All products fetched successfully",
-      data: {
-        products,
-      },
-    });
-  } catch (error) {
-    res.status(400).json({
-      message:
-        "Something went wrong, we can't fetch products right now. Please try later.",
-    });
-  }
+export const getProductController = async (req, res) => {
+  const product = await productModel.findOne({
+    _id: req.params.id,
+    published: true,
+  });
+  if (!product) return notFound(res);
+  res.json({ success: true, data: { product } });
+};
+
+export const updateProductController = async (req, res) => {
+  const filter = { _id: req.params.id, sellerID: req.user.id };
+  const existing = await productModel.findOne(filter).select("title");
+  if (!existing) return notFound(res);
+  const fields = productFields(req.body || {});
+  const product = await uploadProductImages(
+    req.files,
+    fields.title || existing.title,
+    async (images) => {
+      // Mongoose omits undefined fields, preserving omitted values and existing images.
+      return productModel.findOneAndUpdate(
+        filter,
+        { $set: { ...fields, images } },
+        { returnDocument: "after", runValidators: true },
+      );
+    },
+  );
+  if (!product) return notFound(res);
+  res.json({ success: true, data: { product } });
+};
+
+export const deleteProductController = async (req, res) => {
+  const product = await productModel.findOneAndDelete({
+    _id: req.params.id,
+    sellerID: req.user.id,
+  });
+  if (!product) return notFound(res);
+  res.json({ success: true, message: "Product deleted successfully" });
 };
